@@ -71,7 +71,7 @@ CipherDrop moves files directly between browsers (phone ↔ laptop or desktop �
 ## Tech Stack
 
 * **Frontend:** Vanilla ES modules, HTML5, CSS3, Vite
-* **Local HTTPS:** `@vitejs/plugin-basic-ssl` (dev server only; scoped via `apply: 'serve'` for production builds)
+* **Local HTTPS:** `@vitejs/plugin-basic-ssl` (local dev server for Web Crypto and mobile camera access)
 * **Pairing & Hashing:** `qr` (zero-dependency SVG QR generator), `hash-wasm` (incremental SHA-256)
 * **Signaling Relay:** Node.js `http` + `ws` (WebSocket server with `/health` endpoint)
 * **Browser APIs:** WebRTC (`RTCPeerConnection`, `RTCDataChannel`, `getStats()`), Web Crypto (`HKDF`, `AES-GCM`, `SHA-256`), File System Access API (`showSaveFilePicker`), Web Audio API, Screen Wake Lock API, Notifications API
@@ -99,7 +99,7 @@ cipherdrop/
 
 ---
 
-## Local Quick Start (Laptop ↔ Phone)
+## Quick Start (Laptop ↔ Phone)
 
 ### Prerequisites
 * Node.js (v20+ or v22+)
@@ -135,38 +135,14 @@ npm run dev
 
 | Variable | Side | Default | Purpose |
 | --- | --- | --- | --- |
-| `VITE_SIGNAL_URL` | Frontend (build time) | `<ws/wss>://<host>/ws` | Public WebSocket URL of your deployed signaling relay (e.g. `wss://signal.example.com`). |
-| `PORT` | Backend | `3001` | Port bound by `server/signaling.js` (auto-assigned on managed hosts). |
-| `HOST` | Backend | `0.0.0.0` | Network interface to bind when running standalone. |
-| `ALLOWED_ORIGINS` | Backend | *(empty = allow all)* | Comma-separated origin allowlist for WebSocket upgrades (e.g. `https://your-site.netlify.app`). |
+| `VITE_SIGNAL_URL` | Frontend (build time) | `<ws/wss>://<host>/ws` | Custom WebSocket URL for the signaling relay. |
+| `PORT` | Backend | `3001` | Port bound by `server/signaling.js`. |
+| `HOST` | Backend | `0.0.0.0` | Network interface bound by the signaling relay. |
+| `ALLOWED_ORIGINS` | Backend | *(empty = allow all)* | Comma-separated origin allowlist for WebSocket upgrades (e.g. `https://192.168.1.42:5173`). |
 
 ### In-App Optional Controls
-* **QR Origin Override:** Replaces the base URL embedded in the QR code and copied invite link when testing on LAN or behind a reverse proxy/tunnel. Leave blank on a public HTTPS deployment.
-* **Cross-network TURN relay:** Defaults to `stun:stun.l.google.com:19302`. When strict corporate firewalls or symmetric NATs block direct P2P links, enter a `turn:` or `turns:` URL with username and credential and click **Save & Reconnect**.
-
----
-
-## Production Deployment
-
-Because static hosts cannot keep a persistent WebSocket process running, deploy the frontend and signaling relay separately:
-
-### Frontend (Netlify)
-1. Set `base: '/'` in `vite.config.js` and scope `basicSsl()` to dev only (`{ ...basicSsl(), apply: 'serve' }`).
-2. Add `netlify.toml` (`command = "npm run build"`, `publish = "dist"`, plus an SPA `/* -> /index.html` `200` redirect).
-3. Add `VITE_SIGNAL_URL` in Netlify's environment variables pointing to your live `wss://` signaling URL (trigger a redeploy whenever it changes).
-
-### Backend (Truehost Node.js / cPanel LiteSpeed)
-1. Upload `server/signaling.js`, a backend-only `package.json` (`"type": "module"` with `ws` as the only dependency), and `start.cjs`:
-   ```js
-   (() => import('./server/signaling.js'))();
-   ```
-   *(The `start.cjs` wrapper avoids `ERR_REQUIRE_ESM` when CloudLinux/LiteSpeed starts the app via CommonJS `require()`.)*
-2. Configure **Setup Node.js App** in cPanel (Production mode, HTTPS subdomain, startup file `start.cjs`), run **Run NPM Install**, and restart.
-3. Set `ALLOWED_ORIGINS` to your exact Netlify origin (no trailing slash).
-4. Verify in browser DevTools → **Network** → **WS** that the upgrade returns `101 Switching Protocols`.
-
-### Install as a Desktop App
-With `public/manifest.webmanifest` and `public/icon.svg` linked in `index.html`, Chrome and Edge can install the hosted HTTPS site directly as a standalone app window with a desktop/taskbar icon (**Apps → Install this site as an app** in Edge, or **Cast, save, and share → Install page as app** in Chrome).
+* **QR Origin Override:** Replaces the base URL embedded in the QR code and copied invite link when running locally via `localhost` so a phone can reach your machine's LAN IP.
+* **Cross-network TURN relay:** Defaults to `stun:stun.l.google.com:19302`. When strict firewalls or symmetric NATs block direct P2P links, enter a `turn:` or `turns:` URL with username and credential and click **Save & Reconnect**.
 
 ---
 
@@ -174,6 +150,6 @@ With `public/manifest.webmanifest` and `public/icon.svg` linked in `index.html`,
 
 * **Direct disk streaming (`showSaveFilePicker`):** Supported in Chromium desktop browsers (Chrome/Edge). Firefox and Safari/iOS automatically fall back to `Blob` downloads and display a RAM warning for files over `250 MB`. Retained **Save Copy** blobs are capped at `64 MB` to keep tab memory bounded.
 * **Symmetric NATs / strict firewalls:** STUN handles most home and office networks, but restrictive NATs require configuring a TURN relay in the app panel.
-* **Trust model:** End-to-end encryption protects files and peer profiles against the signaling relay and passive network observers, assuming both devices load unmodified client code from a trusted host and compare the **Key Print** when using untrusted networks.
+* **Trust model:** End-to-end encryption protects files and peer profiles against the signaling relay and passive network observers, assuming both devices load unmodified client code and compare the **Key Print** on untrusted networks.
 * **Peer limit:** Rooms are intentionally capped at `2` peers per session for direct 1-to-1 transfers and clean directional nonce separation.
 * **Desktop Notifications:** Opt-in and limited to background tabs; mobile browsers that disallow non-persistent `new Notification()` calls still receive in-app toasts, the pulsing alert bar, sound chime, and vibration.
