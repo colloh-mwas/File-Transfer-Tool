@@ -1,0 +1,20 @@
+{
+  "name": "file-transfer-tool",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "signal": "node server/signaling.js",
+    "dev": "vite --host",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "hash-wasm": "4.13.0",
+    "qr": "0.7.2",
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-basic-ssl": "2.3.0",
+    "vite": "latest"
+  }
+}

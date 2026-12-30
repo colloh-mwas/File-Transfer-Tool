@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="light" />
+    <title>CipherDrop</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="11" width="16" height="10" rx="2.5"></rect>
+              <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+              <circle cx="12" cy="16" r="1.3" fill="currentColor" stroke="none"></circle>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">CipherDrop</span>
+            <span class="brand-sub">Direct WebRTC · HKDF + AES-GCM-256 · Zero Storage</span>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="peers-anchor">
+            <button id="peersBtn" class="peers-pill" type="button" aria-expanded="false" aria-controls="peersPopover">
+              <span id="peersDot" class="peers-dot"></span>
+              <span id="peersCountText" class="mono">1 / 2</span>
+              <span class="peers-label">Peers</span>
+            </button>
+
+            <div id="peersPopover" class="popover" hidden>
+              <div class="popover-head">
+                <div>
+                  <div class="popover-title">Connected Devices</div>
+                  <div id="popoverRoomSub" class="popover-sub mono">room —</div>
+                </div>
+                <button id="peersPopoverClose" class="icon-close" type="button" aria-label="Close">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+              </div>
+
+              <form id="displayNameForm" class="inline-form">
+                <input id="displayNameInput" class="input" type="text" maxlength="28" placeholder="Your display name" autocomplete="name" />
+                <button id="saveNameBtn" class="btn btn-primary btn-sm" type="submit">Save</button>
+              </form>
+
+              <ul id="peersList" class="peers-list"></ul>
+              <p class="popover-note">
+                Peer names &amp; device info travel inside the AES-GCM encrypted channel—never through the signaling relay.
+              </p>
+            </div>
+          </div>
+
+          <div id="connBadge" class="status-pill waiting" role="status" aria-live="polite">
+            <span class="status-dot"></span>
+            <span id="connText">Initializing…</span>
+          </div>
+
+          <button id="soundToggleBtn" class="btn btn-ghost btn-sm icon-only" type="button" title="Toggle incoming sound chime" aria-label="Toggle sound chime">
+            <span id="soundIcon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>
+                <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+              </svg>
+            </span>
+          </button>
+
+          <button id="reconnectBtn" class="btn btn-secondary btn-sm" type="button" hidden>Reconnect</button>
+          <button id="newSessionBtn" class="btn btn-ghost btn-sm" type="button">New Room</button>
+        </div>
+      </header>
+
+      <!-- Error / Alert banner (strictly hidden when inactive) -->
+      <div id="globalBanner" class="banner error" hidden role="alert">
+        <span id="globalBannerText"></span>
+        <button id="globalBannerClose" class="banner-close" type="button" aria-label="Dismiss">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Incoming File Waiting-for-Approval Notification Bar -->
+      <div id="incomingAlertBar" class="banner incoming" hidden role="status" aria-live="assertive">
+        <div class="incoming-alert-body">
+          <span class="incoming-pulse" aria-hidden="true"></span>
+          <span id="incomingAlertText">Incoming file waiting for your approval.</span>
+        </div>
+        <button id="reviewOfferBtn" class="btn btn-primary btn-xs" type="button">Review &amp; Accept</button>
+      </div>
+
+      <main class="workspace">
+        <aside class="rail">
+          <section class="panel pair-panel" aria-labelledby="pairHeading">
+            <div class="panel-head">
+              <h2 id="pairHeading">Pair Device</h2>
+              <span id="roleChip" class="chip mono">—</span>
+            </div>
+
+            <div class="qr-stage">
+              <div id="qrBox" class="qr-box" aria-label="Pairing QR code"></div>
+              <p class="qr-caption">
+                Scan with your phone camera. The secret key stays inside the
+                <span class="mono">#k=</span> fragment and is never sent to the server.
+              </p>
+            </div>
+
+            <div id="localhostWarn" class="callout warn" hidden>
+              <strong>Localhost detected.</strong> Phones cannot reach <span class="mono">localhost</span>.
+              Open the <span class="mono">Network https://…</span> URL printed by Vite, or paste it below to regenerate this QR.
+            </div>
+
+            <div class="field-group">
+              <label for="originOverrideInput" class="field-label">QR Origin Override (optional)</label>
+              <form id="originOverrideForm" class="inline-form">
+                <input
+                  id="originOverrideInput"
+                  class="input mono"
+                  type="url"
+                  inputmode="url"
+                  placeholder="https://192.168.1.42:5173"
+                  autocomplete="off"
+                />
+                <button class="btn btn-secondary btn-sm" type="submit">Apply</button>
+              </form>
+            </div>
+
+            <div class="pair-meta">
+              <div class="meta-row">
+                <span class="meta-key">Room ID</span>
+                <span id="roomIdVal" class="meta-val mono">—</span>
+              </div>
+              <div class="meta-row">
+                <span class="meta-key">Key Print</span>
+                <span id="keyPrintVal" class="meta-val mono accent">—</span>
+              </div>
+              <div class="meta-row">
+                <span class="meta-key">Epoch Subkey</span>
+                <span id="epochVal" class="meta-val mono">Awaiting peer</span>
+              </div>
+            </div>
+
+            <div class="btn-row">
+              <button id="copyLinkBtn" class="btn btn-primary" type="button">Copy Invite Link</button>
+              <button id="toggleJoinBtn" class="btn btn-secondary" type="button">Paste Link</button>
+            </div>
+
+            <form id="pasteJoinForm" class="join-drawer" hidden>
+              <label for="pasteJoinInput" class="field-label">Join an existing room URL</label>
+              <div class="inline-form">
+                <input
+                  id="pasteJoinInput"
+                  class="input mono"
+                  type="text"
+                  placeholder="https://…/?r=…#k=…"
+                  autocomplete="off"
+                  required
+                />
+                <button class="btn btn-primary btn-sm" type="submit">Join</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="panel hud-panel" aria-labelledby="hudHeading">
+            <div class="panel-head">
+              <h2 id="hudHeading">Link &amp; Alerts</h2>
+              <span id="saveModeChip" class="chip mono">—</span>
+            </div>
+
+            <div class="prefs-list">
+              <label class="toggle-row">
+                <span>
+                  <strong>Auto-accept incoming files</strong>
+                  <small>Downloads directly in browser (skips &gt;250 MB). Off by default.</small>
+                </span>
+                <input id="autoAcceptToggle" type="checkbox" />
+              </label>
+
+              <div class="toggle-row">
+                <span>
+                  <strong>Desktop alerts</strong>
+                  <small id="notifStatusText">Notify when this tab is in the background.</small>
+                </span>
+                <button id="enableNotifBtn" class="btn btn-secondary btn-xs" type="button">Enable</button>
+              </div>
+            </div>
+
+            <div class="metric-grid">
+              <div class="metric-card">
+                <span class="metric-label">ICE Path</span>
+                <span id="hudIcePath" class="metric-value mono">Pending</span>
+              </div>
+              <div class="metric-card">
+                <span class="metric-label">RTT</span>
+                <span id="hudRtt" class="metric-value mono">—</span>
+              </div>
+              <div class="metric-card">
+                <span class="metric-label">Encrypted / Decrypted</span>
+                <span id="hudFrames" class="metric-value mono">0 / 0</span>
+              </div>
+              <div class="metric-card">
+                <span class="metric-label">GCM Auth Failures</span>
+                <span id="hudAuthFail" class="metric-value mono ok">0</span>
+              </div>
+              <div class="metric-card">
+                <span class="metric-label">Frame / Max SCTP</span>
+                <span id="hudSctp" class="metric-value mono">16,032 B / —</span>
+              </div>
+              <div class="metric-card">
+                <span class="metric-label">Wire Bytes (Tx / Rx)</span>
+                <span id="hudWireBytes" class="metric-value mono">0 B / 0 B</span>
+              </div>
+            </div>
+
+            <div class="buffer-meter">
+              <div class="buffer-head">
+                <span class="metric-label">Outbound Buffer Backpressure</span>
+                <span id="hudBufferText" class="mono">0 B / 512.0 KB</span>
+              </div>
+              <div class="progress-track">
+                <div id="hudBufferFill" class="progress-fill buffer"></div>
+              </div>
+            </div>
+
+            <details class="turn-details">
+              <summary>Cross-network TURN relay (optional)</summary>
+              <form id="turnForm" class="turn-form">
+                <input id="turnUrlInput" class="input mono" type="text" placeholder="turn:relay.example.com:3478" autocomplete="off" />
+                <div class="turn-creds">
+                  <input id="turnUserInput" class="input mono" type="text" placeholder="Username" autocomplete="off" />
+                  <input id="turnCredInput" class="input mono" type="password" placeholder="Credential" autocomplete="off" />
+                </div>
+                <div class="btn-row">
+                  <button class="btn btn-secondary btn-sm" type="submit">Save &amp; Reconnect</button>
+                  <button id="clearTurnBtn" class="btn btn-ghost btn-sm" type="button">Clear</button>
+                </div>
+              </form>
+            </details>
+          </section>
+        </aside>
+
+        <section class="stage">
+          <div class="panel drop-panel">
+            <div id="dropZone" class="dropzone disabled" tabindex="0" role="button" aria-label="Choose or drop files to send">
+              <input id="fileInput" type="file" multiple hidden />
+              <div class="drop-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 16V4"></path>
+                  <path d="m7 9 5-5 5 5"></path>
+                  <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"></path>
+                </svg>
+              </div>
+              <h1 id="dropTitle" class="drop-title">Pair a device to start dropping files</h1>
+              <p id="dropSub" class="drop-sub">
+                Drop files anywhere on this window or press <span class="mono">Ctrl+V</span> to send screenshots once paired.
+              </p>
+              <button id="browseBtn" class="btn btn-primary" type="button" disabled>Select Files</button>
+            </div>
+          </div>
+
+          <section id="transfersSection" class="panel transfers-panel" aria-labelledby="transfersHeading">
+            <div class="panel-head">
+              <div class="panel-head-left">
+                <h2 id="transfersHeading">Transfers</h2>
+                <span id="pendingBadge" class="pending-badge mono" hidden>0 awaiting</span>
+              </div>
+              <div class="panel-head-right">
+                <span id="transferCount" class="chip mono">0</span>
+                <button id="clearDoneBtn" class="btn btn-ghost btn-xs" type="button" hidden>Clear finished</button>
+              </div>
+            </div>
+
+            <div id="transfersEmpty" class="empty-state">
+              <p class="empty-title">No transfers yet</p>
+              <p class="empty-sub">
+                Chunks are encrypted with fresh per-connection HKDF-derived <span class="mono">AES-GCM-256</span> keys
+                and verified end-to-end with incremental SHA-256.
+              </p>
+            </div>
+
+            <ul id="transferList" class="transfer-list" aria-live="polite"></ul>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <div id="toastLayer" class="toast-layer" aria-live="polite"></div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
